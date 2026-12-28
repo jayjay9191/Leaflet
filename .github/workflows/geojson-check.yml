@@ -1,0 +1,38 @@
+name: GeoJSON regression check
+on:
+  push:
+    branches: [verify-geojson-export]
+permissions:
+  contents: read
+jobs:
+  check:
+    if: github.repository == 'jayjay9191/Leaflet'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 96c9f8a3367d98a3389f287036cab075dc225cfd
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install chromium
+      - name: Verify failure on upstream
+        run: |
+          git diff --check HEAD^ HEAD
+          git restore --source HEAD^ src/layer/LayerGroup.js
+          if npm test -- spec/suites/layer/GeoJSONSpec.js; then exit 1; fi
+      - name: Run fixed regression
+        if: success() || failure()
+        run: |
+          git restore --source HEAD src/layer/LayerGroup.js
+          npm test -- spec/suites/layer/GeoJSONSpec.js
+      - run: npm run typecheck
+        if: success() || failure()
+      - run: npm run lint
+        if: success() || failure()
+      - run: npm test
+        if: success() || failure()
